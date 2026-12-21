@@ -1,1079 +1,370 @@
-
-/* ==========================================
+/* =========================================================
    GEHNE BY JIPPY
-   MAIN WEBSITE INTERACTIONS AND GALLERIES
-========================================== */
+   1 Settings + helpers   2 Navigation   3 Hero film
+   4 Designs, rail, gallery, viewer   5 Design studio
+   6 Diamond grader   7 Reveal + quick contact
+========================================================= */
+(() => {
+  "use strict";
 
+  /* ============ 1 SETTINGS + HELPERS ============ */
 
-/* ------------------------------------------
-   NAVIGATION: DESKTOP + MOBILE
------------------------------------------- */
+  const WHATSAPP = "917710551617";
 
-const menuButton = document.querySelector(".menu-toggle");
-const nav = document.querySelector(".main-nav");
+  // To add designs: drop e.g. ring-88.mp4 in assets/videos/rings, a matching
+  // ring-88.jpg in assets/images/posters, then raise the count here.
+  // `skip` lists files that are exact copies of another video.
+  // `first` sets which designs open the gallery (the studio films on black); the rest follow in order.
+  const COLLECTIONS = {
+    rings:     { title: "Rings",     file: "ring",     count: 87, skip: [31, 32, 34, 36, 41, 55, 73, 84],
+                 first: [58, 87, 74, 69, 83, 60, 72, 81, 57, 76, 71, 59, 75, 82, 80, 38, 77, 70, 86, 40, 39,
+                         4, 17, 16, 20, 29, 19, 25, 22, 24, 26, 18, 21, 23, 27, 28, 30, 79, 78, 85, 37] },
+    necklaces: { title: "Necklaces", file: "necklace", count: 15 },
+    earrings:  { title: "Earrings",  file: "earring",  count: 9 },
+    bangles:   { title: "Bangles",   file: "bangle",   count: 3 },
+    pendants:  { title: "Pendants",  file: "pendant",  count: 1 }
+  };
 
-function closeMobileMenu() {
-    if (!menuButton || !nav) return;
+  // Shown on the black "Watch them catch the light" stage. It opens on number OPENING (0 is the first).
+  const OPENING = 3;
+  const FEATURED = [
+    ["rings", 58], ["bangles", 1], ["rings", 69], ["necklaces", 2], ["rings", 74],
+    ["rings", 87], ["bangles", 3], ["rings", 83], ["necklaces", 6], ["rings", 57]
+  ];
 
-    nav.classList.remove("open");
-    menuButton.setAttribute("aria-expanded", "false");
-    menuButton.setAttribute("aria-label", "Open navigation");
-    menuButton.textContent = "☰";
-}
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const waLink = text => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+  const play = video => { const p = video.play(); if (p) p.catch(() => {}); };
 
-if (menuButton && nav) {
+  const year = $("#year");
+  if (year) year.textContent = new Date().getFullYear();
 
-    menuButton.addEventListener("click", () => {
-
-        const isOpen = nav.classList.toggle("open");
-
-        menuButton.setAttribute("aria-expanded", String(isOpen));
-
-        menuButton.setAttribute(
-            "aria-label",
-            isOpen ? "Close navigation" : "Open navigation"
-        );
-
-        menuButton.textContent = isOpen ? "×" : "☰";
-
-    });
-
-// Always start from homepage when browser is refreshed
-if ("scrollRestoration" in history) {
+  // A refresh starts again from the top; a shared link such as #faqs still works.
+  const [entry] = performance.getEntriesByType("navigation");
+  if (entry && entry.type === "reload") {
     history.scrollRestoration = "manual";
-}
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 
-window.addEventListener("load", () => {
-    window.scrollTo(0, 0);
-});
-    // Close menu when visitor clicks outside navigation.
 
-    document.addEventListener("click", event => {
+  /* ============ 2 NAVIGATION ============ */
 
-        if (
-            nav.classList.contains("open") &&
-            !nav.contains(event.target) &&
-            !menuButton.contains(event.target)
-        ) {
-            closeMobileMenu();
-        }
+  const nav = $("#nav");
+  const menu = $(".menu");
+  const navGem = $(".nav-gem video");
+  const behind = $$("main, .footer, .dock, .ask"); // out of reach while the menu covers them
 
+  function setMenu(open) {
+    if (open === nav.classList.contains("open")) return;
+    nav.classList.toggle("open", open);
+    menu.setAttribute("aria-expanded", String(open));
+    menu.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    behind.forEach(el => { el.inert = open; });
+    if (open) nav.scrollTop = 0;
+    if (open && !calm) play(navGem);
+    else navGem.pause();
+  }
+
+  menu.addEventListener("click", () => setMenu(!nav.classList.contains("open")));
+  $(".header").addEventListener("click", e => { if (e.target.closest("a, [data-concierge]")) setMenu(false); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && nav.classList.contains("open")) { setMenu(false); menu.focus(); }
+  });
+  matchMedia("(min-width: 1121px)").addEventListener("change", () => setMenu(false));
+
+  const navLinks = $$("a[href^='#']", nav);
+  const sectionSpy = new IntersectionObserver(entries => {
+    entries.forEach(({ target, isIntersecting }) => { target.isHere = isIntersecting; });
+    // Materials sits inside Customisation: mark only the innermost section.
+    const here = navLinks.map(a => $(a.hash)).filter(s => s && s.isHere);
+    const inner = here.find(s => !here.some(o => o !== s && s.contains(o)));
+    navLinks.forEach(a => a.classList.toggle("here", !!inner && a.hash === `#${inner.id}`));
+  }, { rootMargin: "-45% 0px -54% 0px" });
+  navLinks.forEach(a => { const s = $(a.hash); if (s) sectionSpy.observe(s); });
+
+
+  /* ============ 3 HERO FILM ============ */
+
+  const hero = $("[data-hero]");
+  const films = $$("video", hero);
+  const bars = $$(".hero-bars button:not(.hero-pause)", hero);
+  const pauseBtn = $(".hero-pause", hero);
+  let current = 0, visible = true, paused = calm, failures = 0;
+
+  function syncHero() {
+    if (visible && !paused && !document.hidden) play(films[current]);
+    else films[current].pause();
+    pauseBtn.textContent = paused ? "Play" : "Pause";
+  }
+
+  function showFilm(i) {
+    films[current].pause();
+    current = (i + films.length) % films.length;
+    films.forEach((v, k) => v.classList.toggle("on", k === current));
+    bars.forEach((b, k) => {
+      b.style.setProperty("--p", k < current ? 1 : 0);
+      b.setAttribute("aria-current", String(k === current));
     });
+    if ("broken" in films[current].dataset && ++failures < films.length) return showFilm(current + 1);
+    films[current].currentTime = 0;
+    films[(current + 1) % films.length].preload = "auto";
+    syncHero();
+  }
 
-
-    // Close menu with Escape key.
-
-    document.addEventListener("keydown", event => {
-
-        if (event.key === "Escape") {
-            closeMobileMenu();
-        }
-
+  films.forEach((video, i) => {
+    video.addEventListener("ended", () => { failures = 0; if (i === current) showFilm(i + 1); });
+    // A missing file is skipped. With <source> tags the error fires on the last source, not on the video.
+    ($("source:last-of-type", video) || video).addEventListener("error", () => {
+      video.dataset.broken = "";
+      if (i === current && ++failures < films.length) showFilm(i + 1);
     });
-
-}
-
-
-/* ------------------------------------------
-   SMOOTH PAGE NAVIGATION
------------------------------------------- */
-
-document.querySelectorAll('a[href^="#"]').forEach(link => {
-
-    link.addEventListener("click", event => {
-
-        const selector = link.getAttribute("href");
-
-        if (!selector || selector === "#") return;
-
-        const target = document.getElementById(selector.slice(1));
-
-        if (!target) return;
-
-        event.preventDefault();
-
-        closeMobileMenu();
-
-        // Update URL without an abrupt jump.
-
-        if (history.pushState) {
-
-            history.pushState(null, "", selector);
-
-        } else {
-
-            location.hash = selector;
-
-        }
-
-        // Smoothly scroll to selected section.
-
-        target.scrollIntoView({
-
-            behavior: window.matchMedia(
-                "(prefers-reduced-motion: reduce)"
-            ).matches ? "auto" : "smooth",
-
-            block: "start"
-
-        });
-
-    });
-
-});
-
-
-/* ------------------------------------------
-   COLLECTION FILTERS
------------------------------------------- */
-
-const filterButtons = document.querySelectorAll(".filter");
-const productCards = document.querySelectorAll(".product-card");
-
-filterButtons.forEach(button => {
-
-    button.addEventListener("click", () => {
-
-        // Update active filter.
-
-        filterButtons.forEach(item => {
-            item.classList.remove("active");
-        });
-
-        button.classList.add("active");
-
-        const selectedCategory = button.dataset.filter;
-
-
-        // Show selected category.
-
-        productCards.forEach(card => {
-
-            const matches =
-                selectedCategory === "all" ||
-                card.dataset.category === selectedCategory;
-
-            card.hidden = !matches;
-
-        });
-
-    });
-
-});
-
-
-/* ------------------------------------------
-   WHATSAPP PRODUCT ENQUIRIES
------------------------------------------- */
-
-document.querySelectorAll(".whatsapp-product").forEach(link => {
-
-    const product = link.dataset.product;
-
-    const message =
-        `Hello Gehne by Jippy! I am interested in creating a customised ${product}. I would like to discuss the design, material and available options.`;
-
-    link.href =
-        `https://wa.me/917710551617?text=${encodeURIComponent(message)}`;
-
-    link.target = "_blank";
-
-    link.rel = "noopener";
-
-});
-
-
-/* ------------------------------------------
-   AUTOMATIC FOOTER YEAR
------------------------------------------- */
-
-const yearElement = document.getElementById("year");
-
-if (yearElement) {
-
-    yearElement.textContent = new Date().getFullYear();
-
-}
-
-
-/* ==========================================
-   COLLECTION CATEGORY DATA
-========================================== */
-
-const categoryData = {
-
-
-    // RINGS COLLECTION
-
-    rings: {
-
-        title: "Rings",
-
-        items: [
-
-            "ring-01.mp4",
-            "ring-02.mp4",
-            "ring-03.mp4",
-            "ring-04.mp4",
-            "ring-05.mp4",
-            "ring-06.mp4",
-            "ring-07.mp4",
-            "ring-08.mp4",
-            "ring-09.mp4",
-            "ring-10.mp4",
-            "ring-11.mp4",
-            "ring-12.mp4",
-            "ring-13.mp4",
-            "ring-14.mp4",
-            "ring-15.mp4",
-            "ring-16.mp4",
-            "ring-17.mp4",
-            "ring-18.mp4",
-            "ring-19.mp4",
-            "ring-20.mp4",
-            "ring-21.mp4",
-            "ring-22.mp4",
-            "ring-23.mp4",
-            "ring-24.mp4",
-            "ring-25.mp4",
-            "ring-26.mp4",
-            "ring-27.mp4",
-            "ring-28.mp4",
-            "ring-29.mp4",
-            "ring-30.mp4",
-            "ring-31.mp4",
-            "ring-32.mp4",
-            "ring-33.mp4",
-            "ring-34.mp4",
-            "ring-35.mp4",
-            "ring-36.mp4",
-            "ring-37.mp4",
-            "ring-38.mp4",
-            "ring-39.mp4",
-            "ring-40.mp4",
-            "ring-41.mp4",
-            "ring-42.mp4",
-            "ring-43.mp4",
-            "ring-44.mp4",
-            "ring-45.mp4",
-            "ring-46.mp4",
-            "ring-47.mp4",
-            "ring-48.mp4",
-            "ring-49.mp4",
-            "ring-50.mp4",
-            "ring-51.mp4",
-            "ring-52.mp4",
-            "ring-53.mp4",
-            "ring-54.mp4",
-            "ring-55.mp4",
-            "ring-56.mp4",
-            "ring-57.mp4",
-            "ring-58.mp4",
-            "ring-59.mp4",
-            "ring-60.mp4",
-            "ring-61.mp4",
-            "ring-62.mp4",
-            "ring-63.mp4",
-            "ring-64.mp4",
-            "ring-65.mp4",
-            "ring-66.mp4",
-            "ring-67.mp4",
-            "ring-68.mp4",
-            "ring-69.mp4",
-            "ring-70.mp4",
-            "ring-71.mp4",
-            "ring-72.mp4",
-            "ring-73.mp4",
-            "ring-74.mp4",
-            "ring-75.mp4",
-            "ring-76.mp4",
-            "ring-77.mp4",
-            "ring-78.mp4",
-            "ring-79.mp4",
-            "ring-80.mp4",
-            "ring-81.mp4",
-            "ring-82.mp4",
-            "ring-83.mp4",
-            "ring-84.mp4",
-            "ring-85.mp4",
-            "ring-86.mp4",
-            "ring-87.mp4"
-
-        ].map(filename => ({
-
-            type: "video",
-
-            src: `assets/videos/rings/${filename}`
-
-        }))
-
-    },
-
-
-    // NECKLACES COLLECTION
-
-    necklaces: {
-
-        title: "Necklaces",
-
-        items: [
-
-            "necklace-01.mp4",
-            "necklace-02.mp4",
-            "necklace-03.mp4",
-            "necklace-04.mp4",
-            "necklace-05.mp4",
-            "necklace-06.mp4",
-            "necklace-07.mp4",
-            "necklace-08.mp4",
-            "necklace-09.mp4",
-            "necklace-10.mp4",
-            "necklace-11.mp4",
-            "necklace-12.mp4",
-            "necklace-13.mp4",
-            "necklace-14.mp4",
-            "necklace-15.mp4"
-
-        ].map(filename => ({
-
-            type: "video",
-
-            src: `assets/videos/necklaces/${filename}`
-
-        }))
-
-    },
-
-
-    // PENDANTS COLLECTION
-
-    pendants: {
-
-        title: "Pendants",
-
-        items: [
-
-            "pendant-01.mp4"
-
-        ].map(filename => ({
-
-            type: "video",
-
-            src: `assets/videos/pendants/${filename}`
-
-        }))
-
-    },
-
-
-    // BANGLES COLLECTION
-
-    bangles: {
-
-        title: "Bangles",
-
-        items: [
-
-            "bangle-01.mp4",
-            "bangle-02.mp4",
-            "bangle-03.mp4"
-
-        ].map(filename => ({
-
-            type: "video",
-
-            src: `assets/videos/bangles/${filename}`
-
-        }))
-
-    },
-
-
-    // EARRINGS COLLECTION
-
-    earrings: {
-
-        title: "Earrings",
-
-        items: [
-
-            "earring-01.mp4",
-            "earring-02.mp4",
-            "earring-03.mp4",
-            "earring-04.mp4",
-            "earring-05.mp4",
-            "earring-06.mp4",
-            "earring-07.mp4",
-            "earring-08.mp4",
-            "earring-09.mp4"
-
-        ].map(filename => ({
-
-            type: "video",
-
-            src: `assets/videos/earrings/${filename}`
-
-        }))
-
+  });
+  bars.forEach((bar, i) => bar.addEventListener("click", () => showFilm(i)));
+  pauseBtn.addEventListener("click", () => { paused = !paused; syncHero(); });
+
+  // Smooth progress line, only while a film is playing.
+  (function tick() {
+    const v = films[current];
+    if (!v.paused && v.duration) bars[current].style.setProperty("--p", v.currentTime / v.duration);
+    requestAnimationFrame(tick);
+  })();
+
+  // Swipe between films on touch screens.
+  let touchX = null;
+  hero.addEventListener("touchstart", e => { touchX = e.touches[0].clientX; }, { passive: true });
+  hero.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 50) showFilm(current + (dx < 0 ? 1 : -1));
+  });
+
+  const heroWatch = new IntersectionObserver(([e]) => { visible = e.isIntersecting; syncHero(); }, { threshold: .2 });
+  heroWatch.observe(hero);
+  document.addEventListener("visibilitychange", syncHero);
+  showFilm(0);
+
+
+  /* ============ 4 DESIGNS, RAIL, GALLERY, VIEWER ============ */
+
+  const design = (category, n) => {
+    const id = `${COLLECTIONS[category].file}-${String(n).padStart(2, "0")}`;
+    return {
+      id,
+      video: `assets/videos/${category}/${id}.mp4`,
+      poster: `assets/images/posters/${id}.jpg`
+    };
+  };
+
+  const designsIn = category => {
+    const { count, skip = [], first = [] } = COLLECTIONS[category];
+    const all = Array.from({ length: count }, (_, i) => i + 1);
+    return [...new Set([...first, ...all])].filter(n => !skip.includes(n)).map(n => design(category, n));
+  };
+
+  function designCard(list, i, group) {
+    const d = list[i];
+    const card = document.createElement("button");
+    card.type = "button";
+    card.setAttribute("aria-label", `${group}, view design ${i + 1} of ${list.length}`);
+    card.innerHTML = `<span class="shot"><img src="${d.poster}" alt="" loading="lazy" decoding="async"></span>`;
+    card.addEventListener("click", () => openViewer(list, i));
+    card.shot = $(".shot", card);
+    card.shot.dataset.video = d.video;
+    return card;
+  }
+
+  // The poster shows at once; the video is only downloaded while its card is on screen.
+  function autoplayer(root) {
+    return new IntersectionObserver(entries => entries.forEach(({ target, isIntersecting }) => {
+      const old = $("video", target);
+      if (isIntersecting && !old) {
+        const v = document.createElement("video");
+        Object.assign(v, { muted: true, loop: true, playsInline: true, disablePictureInPicture: true, src: target.dataset.video });
+        v.tabIndex = -1;
+        v.addEventListener("playing", () => v.classList.add("ready"), { once: true });
+        target.append(v);
+        play(v);
+      } else if (!isIntersecting && old) {
+        unload(old);
+        old.remove();
+      }
+    }), { root, threshold: .5 });
+  }
+
+  function unload(video) {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+
+  const rail = $("#rail");
+  const featured = FEATURED.map(([c, n]) => design(c, n));
+  const railCards = featured.map((_, i) => designCard(featured, i, "Selected designs"));
+  let lit = OPENING;
+  rail.append(...railCards);
+  if (!calm) {
+    const railPlayer = autoplayer(null);
+    railCards.forEach(c => railPlayer.observe(c.shot));
+  }
+
+  // Whichever piece crosses the middle of the stage takes the light.
+  const spotlight = new IntersectionObserver(entries => entries.forEach(({ target, isIntersecting }) => {
+    target.classList.toggle("lit", isIntersecting);
+    if (isIntersecting) lit = railCards.indexOf(target);
+  }), { root: rail, rootMargin: "0px -49.9% 0px -49.9%" });
+  railCards.forEach(c => spotlight.observe(c));
+
+  function centre(i, behavior) {
+    const card = railCards[(i + railCards.length) % railCards.length];
+    rail.scrollTo({ left: card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2, behavior });
+  }
+  centre(OPENING, "instant");
+  $$("[data-rail]").forEach(b => b.addEventListener("click", () => centre(lit + Number(b.dataset.rail), calm ? "instant" : "smooth")));
+  $("#rail-view").addEventListener("click", () => openViewer(featured, lit));
+
+  const gallery = $("#gallery");
+  const grid = $("#gallery-grid");
+  const scroller = $(".gallery-scroll");
+  const tabs = $(".gallery-tabs");
+  let galleryPlayer = null;
+
+  Object.entries(COLLECTIONS).forEach(([key, c]) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.textContent = c.title;
+    tab.dataset.tab = key;
+    tab.addEventListener("click", () => fillGallery(key));
+    tabs.append(tab);
+  });
+
+  function emptyGallery() {
+    if (galleryPlayer) galleryPlayer.disconnect();
+    $$("video", grid).forEach(unload);
+    grid.replaceChildren();
+  }
+
+  function fillGallery(key) {
+    emptyGallery();
+    const list = designsIn(key);
+    const cards = list.map((_, i) => designCard(list, i, COLLECTIONS[key].title));
+    grid.append(...cards);
+    scroller.scrollTop = 0;
+    $("#gallery-title").textContent = COLLECTIONS[key].title;
+    $$("button", tabs).forEach(t => t.setAttribute("aria-pressed", String(t.dataset.tab === key)));
+    if (!calm) {
+      galleryPlayer = autoplayer(scroller);
+      cards.forEach(c => galleryPlayer.observe(c.shot));
     }
+  }
 
-};
+  $$("[data-open]").forEach(b => b.addEventListener("click", () => { fillGallery(b.dataset.open); gallery.showModal(); }));
+  gallery.addEventListener("close", emptyGallery);
 
+  const viewer = $("#viewer");
+  const viewerVideo = $("#viewer-video");
+  let viewing = [], at = 0;
 
-/* ==========================================
-   CATEGORY GALLERY POPUP
-========================================== */
+  function showDesign(i) {
+    at = (i + viewing.length) % viewing.length;
+    const d = viewing[at];
+    viewerVideo.poster = d.poster;
+    viewerVideo.src = d.video;
+    if (!calm) play(viewerVideo);
+    $("#viewer-ask").href = waLink(`Hello Gehne by Jippy! I love this design on your website:\n${location.href.split("#")[0]}#${d.id}\n\nI would like to discuss the design, material and available options.`);
+  }
 
-const categoryModal = document.getElementById("categoryModal");
-const categoryTitle = document.getElementById("categoryTitle");
-const categoryGallery = document.getElementById("categoryGallery");
+  function openViewer(list, i) {
+    viewing = list;
+    $(".viewer-nav").hidden = list.length < 2;
+    showDesign(i);
+    viewer.showModal();
+  }
 
+  $$("[data-step]").forEach(b => b.addEventListener("click", () => showDesign(at + Number(b.dataset.step))));
+  viewer.addEventListener("keydown", e => {
+    if (e.target === viewerVideo || viewing.length < 2) return;
+    if (e.key === "ArrowLeft") showDesign(at - 1);
+    if (e.key === "ArrowRight") showDesign(at + 1);
+  });
+  viewer.addEventListener("close", () => unload(viewerVideo));
+  viewer.addEventListener("click", e => { if (e.target === viewer) viewer.close(); });
+  $$("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
 
-/* ------------------------------------------
-   GALLERY VIDEO AUTOPLAY OBSERVER
-   Play videos when visible.
-   Pause videos when scrolled away.
------------------------------------------- */
-
-let galleryVideoObserver = null;
-
-function setupGalleryVideoAutoplay() {
-
-    if (!categoryGallery) return;
-
-    // Remove any previous observer.
-
-    if (galleryVideoObserver) {
-        galleryVideoObserver.disconnect();
+  // The link in a customer's WhatsApp message (…/#ring-58) opens that exact design.
+  function openLinked() {
+    for (const key of Object.keys(COLLECTIONS)) {
+      const list = designsIn(key), i = list.findIndex(d => `#${d.id}` === location.hash);
+      if (i >= 0 && !viewer.open) return openViewer(list, i);
     }
-
-    // Autoplay only videos visible in the gallery.
-
-    galleryVideoObserver = new IntersectionObserver(entries => {
-
-        entries.forEach(entry => {
-
-            const video = entry.target;
-
-            if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
-
-                video.play().catch(() => {});
-
-            } else {
-
-                video.pause();
-
-            }
-
-        });
-
-    }, {
-
-        threshold: [0, 0.5, 1]
-
-    });
-
-    categoryGallery.querySelectorAll("video").forEach(video => {
-
-        galleryVideoObserver.observe(video);
-
-    });
-
-}
-
-
-/* ------------------------------------------
-   OPEN A CATEGORY
------------------------------------------- */
-
-function openCategory(category) {
-
-    const data = categoryData[category];
-
-    // Check if category exists.
-
-    if (
-        !data ||
-        !categoryModal ||
-        !categoryTitle ||
-        !categoryGallery
-    ) {
-        return;
-    }
-
-    categoryTitle.textContent = data.title;
-
-    categoryGallery.innerHTML = "";
-
-
-    // Create gallery items.
-
-    data.items.forEach(item => {
-
-        if (!item.type || !item.src) {
-            return;
-        }
-
-        const mediaBox = document.createElement("div");
-
-        mediaBox.className = "category-gallery-item";
-
-
-        // IMAGE GALLERY
-
-        if (item.type === "image") {
-
-            const img = document.createElement("img");
-
-            img.src = item.src;
-
-            img.alt = `${data.title} design`;
-
-            img.loading = "lazy";
-
-            mediaBox.appendChild(img);
-
-        }
-
-
-        // VIDEO GALLERY
-
-        if (item.type === "video") {
-
-            const video = document.createElement("video");
-
-           
-video.controls = true;
-video.setAttribute("controlsList", "nodownload");
-video.setAttribute("disablePictureInPicture", "");
-video.disableRemotePlayback = true;
-video.muted = true;
-video.playsInline = true;
-video.loop = true;
-
-video.preload = "metadata";
-
-// Reveal video only when playback actually starts.
-video.addEventListener("playing", () => {
-    video.classList.add("video-ready");
-});
-
-// Show native controls after the visitor taps the video.
-video.addEventListener("click", () => {
-    video.controls = true;
-});
-
-
-
-            // Maintain original video dimensions.
-
-            video.addEventListener("loadedmetadata", () => {
-
-                if (video.videoWidth && video.videoHeight) {
-
-                    mediaBox.style.aspectRatio =
-                        `${video.videoWidth} / ${video.videoHeight}`;
-
-                }
-
-            });
-
-
-            // Add poster image if available.
-
-            if (item.poster) {
-
-                video.poster = item.poster;
-
-            }
-
-
-            const source = document.createElement("source");
-
-            source.src = item.src;
-
-            source.type = "video/mp4";
-
-            video.appendChild(source);
-
-            mediaBox.appendChild(video);
-
-        }
-
-
-        categoryGallery.appendChild(mediaBox);
-
-    });
-
-
-    // Start autoplay for visible videos.
-
-    setupGalleryVideoAutoplay();
-
-
-    // Empty gallery message.
-
-    if (!categoryGallery.children.length) {
-
-        const emptyMessage = document.createElement("p");
-
-        emptyMessage.className = "gallery-empty";
-
-        emptyMessage.textContent =
-            "Designs for this collection will be added soon.";
-
-        categoryGallery.appendChild(emptyMessage);
-
-    }
-
-
-    // Open popup.
-
-    categoryModal.classList.add("is-open");
-
-    categoryModal.setAttribute("aria-hidden", "false");
-
-    document.body.classList.add("modal-open");
-
-
-    // Focus close button.
-
-    const closeButton =
-        categoryModal.querySelector(".category-close");
-
-    if (closeButton) {
-
-        closeButton.focus();
-
-    }
-
-}
-
-
-/* ------------------------------------------
-   CLOSE THE CATEGORY POPUP
------------------------------------------- */
-
-function closeCategory() {
-
-    if (!categoryModal || !categoryGallery) {
-        return;
-    }
-
-    // Disconnect autoplay observer.
-
-    if (galleryVideoObserver) {
-
-        galleryVideoObserver.disconnect();
-
-        galleryVideoObserver = null;
-
-    }
-
-    categoryModal.classList.remove("is-open");
-
-    categoryModal.setAttribute("aria-hidden", "true");
-
-    document.body.classList.remove("modal-open");
-
-
-    // Pause and reset videos when popup closes.
-
-    categoryGallery.querySelectorAll("video").forEach(video => {
-
-        video.pause();
-
-        video.currentTime = 0;
-
-    });
-
-}
-
-
-/* ------------------------------------------
-   CATEGORY POSTER CLICK EVENTS
------------------------------------------- */
-
-document.querySelectorAll("[data-open-category]").forEach(button => {
-
-    button.addEventListener("click", () => {
-
-        openCategory(button.dataset.openCategory);
-
-    });
-
-});
-
-
-/* ------------------------------------------
-   CLOSE BUTTON AND BACKDROP CLICK
------------------------------------------- */
-
-document.querySelectorAll("[data-close-category]").forEach(element => {
-
-    element.addEventListener("click", closeCategory);
-
-});
-
-
-/* ------------------------------------------
-   CLOSE POPUP WITH ESCAPE KEY
------------------------------------------- */
-
-document.addEventListener("keydown", event => {
-
-    if (
-        event.key === "Escape" &&
-        categoryModal &&
-        categoryModal.classList.contains("is-open")
-    ) {
-
-        closeCategory();
-
-    }
-
-});
-
-
-/* ==========================================
-   HOME FULL SCREEN VIDEO SLIDER
-   - swipe / drag to change video
-   - next video starts when one ends
-   - arrows, progress bars, keyboard arrows
-========================================== */
-
-(function () {
-
-    const slider = document.querySelector("[data-hero-slider]");
-
-    if (!slider) return;
-
-    const track   = slider.querySelector(".hero-slides");
-    const videos  = Array.from(slider.querySelectorAll("video"));
-    const bars    = Array.from(slider.querySelectorAll(".hero-bar"));
-    const prevBtn = slider.querySelector(".hero-prev");
-    const nextBtn = slider.querySelector(".hero-next");
-    const fsBtn   = slider.querySelector(".hero-fs");
-
-    const total = videos.length;
-
-    if (!track || !total) return;
-
-    let index = 0;
-    let inView = true;
-    let failed = 0;
-
-    // Swipe / drag state.
-
-    let dragging = false;
-    let startX = 0;
-    let deltaX = 0;
-
-
-    /* ---------- PLAY / PAUSE ---------- */
-
-    function playCurrent() {
-
-        if (!inView || document.hidden) return;
-
-        const attempt = videos[index].play();
-
-        if (attempt && attempt.catch) {
-            attempt.catch(() => {});
-        }
-
-    }
-
-    function pauseAll() {
-
-        videos.forEach(video => video.pause());
-
-    }
-
-
-    /* ---------- PROGRESS BARS ---------- */
-
-    function updateBars() {
-
-        bars.forEach((bar, i) => {
-
-            if (i < index) {
-
-                bar.style.setProperty("--p", 1);
-
-            } else if (i > index) {
-
-                bar.style.setProperty("--p", 0);
-
-            }
-
-        });
-
-    }
-
-    function updateProgress() {
-
-        const video = videos[index];
-
-        if (!video.duration || !bars[index]) return;
-
-        bars[index].style.setProperty(
-            "--p",
-            Math.min(video.currentTime / video.duration, 1)
-        );
-
-    }
-
-
-    /* ---------- GO TO A SLIDE ---------- */
-
-    function goTo(i) {
-
-        index = (i + total) % total;
-
-        track.style.transform = `translateX(${-index * 100}%)`;
-
-        videos.forEach((video, k) => {
-
-            if (k !== index) {
-
-                video.pause();
-
-                video.currentTime = 0;
-
-            }
-
-        });
-
-        videos[index].currentTime = 0;
-
-        bars.forEach((bar, k) => {
-
-            bar.setAttribute(
-                "aria-current",
-                k === index ? "true" : "false"
-            );
-
-        });
-
-        updateBars();
-
-        if (bars[index]) {
-
-            bars[index].style.setProperty("--p", 0);
-
-        }
-
-        playCurrent();
-
-    }
-
-
-    /* ---------- VIDEO EVENTS ---------- */
-
-    videos.forEach((video, i) => {
-
-        // When a video ends, move to the next one.
-
-        video.addEventListener("ended", () => {
-
-            if (i === index) {
-
-                failed = 0;
-
-                goTo(index + 1);
-
-            }
-
-        });
-
-        video.addEventListener("timeupdate", () => {
-
-            if (i === index) {
-
-                updateProgress();
-
-            }
-
-        });
-
-        // If a video file is missing, skip to the next one.
-
-        video.addEventListener("error", () => {
-
-            failed += 1;
-
-            if (i === index && failed < total) {
-
-                goTo(index + 1);
-
-            }
-
-        });
-
-    });
-
-
-    /* ---------- BUTTONS ---------- */
-
-    if (prevBtn) {
-
-        prevBtn.addEventListener("click", () => goTo(index - 1));
-
-    }
-
-    if (nextBtn) {
-
-        nextBtn.addEventListener("click", () => goTo(index + 1));
-
-    }
-
-    bars.forEach((bar, i) => {
-
-        bar.addEventListener("click", () => goTo(i));
-
-    });
-
-    slider.addEventListener("keydown", event => {
-
-        if (event.key === "ArrowLeft") goTo(index - 1);
-
-        if (event.key === "ArrowRight") goTo(index + 1);
-
-    });
-
-
-    /* ---------- SWIPE / DRAG ---------- */
-
-    slider.addEventListener("pointerdown", event => {
-
-        // Don't start a swipe on buttons or links.
-
-        if (event.target.closest("button, a")) return;
-
-        dragging = true;
-
-        startX = event.clientX;
-
-        deltaX = 0;
-
-        track.style.transition = "none";
-
-        slider.setPointerCapture(event.pointerId);
-
-    });
-
-    slider.addEventListener("pointermove", event => {
-
-        if (!dragging) return;
-
-        deltaX = event.clientX - startX;
-
-        track.style.transform =
-            `translateX(calc(${-index * 100}% + ${deltaX}px))`;
-
-    });
-
-    function endDrag() {
-
-        if (!dragging) return;
-
-        dragging = false;
-
-        track.style.transition = "";
-
-        if (Math.abs(deltaX) > 50) {
-
-            goTo(index + (deltaX < 0 ? 1 : -1));
-
-        } else {
-
-            // Not swiped far enough: slide back.
-
-            track.style.transform = `translateX(${-index * 100}%)`;
-
-        }
-
-        deltaX = 0;
-
-    }
-
-    slider.addEventListener("pointerup", endDrag);
-
-    slider.addEventListener("pointercancel", endDrag);
-
-
-    /* ---------- PAUSE WHEN NOT VISIBLE ---------- */
-
-    if ("IntersectionObserver" in window) {
-
-        new IntersectionObserver(entries => {
-
-            inView = entries[0].isIntersecting;
-
-            if (inView) {
-
-                playCurrent();
-
-            } else {
-
-                pauseAll();
-
-            }
-
-        }, { threshold: 0.25 }).observe(slider);
-
-    }
-
-    document.addEventListener("visibilitychange", () => {
-
-        if (document.hidden) {
-
-            pauseAll();
-
-        } else {
-
-            playCurrent();
-
-        }
-
-    });
-
-
-    /* ---------- START ---------- */
-
-    goTo(0);
-
+  }
+  addEventListener("hashchange", openLinked);
+  openLinked();
+
+
+  /* ============ 5 DESIGN STUDIO ============ */
+
+  const builder = $("#builder");
+
+  function updateBrief() {
+    const f = new FormData(builder);
+    let line = `${f.get("piece")} in ${f.get("metal")}`;
+    if (f.get("stone")) line += `, with ${f.get("stone")}`;
+    if (f.get("occasion")) line += `, for ${f.get("occasion")}`;
+    line += ".";
+    const brief = $("#brief");
+    if (brief.textContent !== line) brief.textContent = line;
+
+    const note = f.get("note").trim();
+    $("#brief-send").href = waLink(
+      `Hello Gehne by Jippy! I would like to create a custom piece.\n\n${line}` +
+      (f.get("stone") ? "" : "\nPlease help me choose the diamonds.") +
+      (note ? `\n\n${note}` : "")
+    );
+  }
+
+  builder.addEventListener("input", updateBrief);
+  builder.addEventListener("submit", e => e.preventDefault());
+  updateBrief();
+
+
+  /* ============ 6 DIAMOND GRADER ============ */
+
+  const grader = $("#grader");
+
+  function grade() {
+    const colour = $("input[name=colour]:checked"), clarity = $("input[name=clarity]:checked");
+    // style.css reads these two to tint the stone and fill the loupe.
+    grader.dataset.colour = colour.value;
+    grader.dataset.clarity = clarity.value;
+    $("#colour-note").textContent = colour.dataset.note;
+    $("#clarity-note").textContent = clarity.dataset.note;
+    $("#grade-line").textContent = `${colour.dataset.line}, ${clarity.dataset.line}.`;
+    $("#grade-send").href = waLink(
+      `Hello Gehne by Jippy! I am interested in a diamond that is ${colour.dataset.ask} and ${clarity.dataset.ask}.\n\nPlease tell me about the natural and lab-grown options.`
+    );
+  }
+  grader.addEventListener("change", grade);
+  grade();
+
+  const gem = $("#gem");
+  if (!calm) new IntersectionObserver(([e]) => e.isIntersecting ? play(gem) : gem.pause(), { threshold: .2 }).observe(gem);
+
+
+  /* ============ 7 REVEAL + QUICK CONTACT ============ */
+
+  // The floating buttons step aside wherever the page already offers WhatsApp.
+  const dock = $(".dock"), busy = new Set();
+  const dockWatch = new IntersectionObserver(entries => {
+    entries.forEach(e => busy[e.isIntersecting ? "add" : "delete"](e.target));
+    dock.classList.toggle("away", busy.size > 0);
+  }, { rootMargin: "-55% 0px 0px 0px" });
+  $$(".hero, .idea, .brief, .grader, .contact, .footer").forEach(el => dockWatch.observe(el));
+
+
+  const revealer = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); revealer.unobserve(e.target); }
+  }), { rootMargin: "0px 0px -8% 0px" });
+  $$("[data-reveal]").forEach(el => revealer.observe(el));
 })();
-
-
-/* ------------------------------------------
-   RETURN TO HOME WHEN PAGE IS REFRESHED
------------------------------------------- */
-
-window.addEventListener("load", function () {
-
-    if (window.location.hash) {
-
-        window.location.replace(
-            window.location.pathname + window.location.search
-        );
-
-    }
-
-});
-document.querySelectorAll(".gallery-item, .category-gallery-item").forEach(item => {
-    item.addEventListener("click", function (event) {
-        if (event.target.closest("a")) return;
-
-        document.querySelectorAll(
-            ".gallery-item.show-actions, .category-gallery-item.show-actions"
-        ).forEach(openItem => {
-            if (openItem !== item) {
-                openItem.classList.remove("show-actions");
-            }
-        });
-
-        this.classList.toggle("show-actions");
-    });
-});
