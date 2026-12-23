@@ -503,11 +503,13 @@ dialog::backdrop { background: rgb(20 3 9 / .82); }
     display: flex; align-items: center; justify-content: flex-start; gap: 0; flex: none;
     min-height: 44px; padding: clamp(5px, 1.15svh, 13px) 0;
     border-radius: 0; background: none; color: inherit;
-    font: 400 clamp(1.45rem, 3.9svh, 2.2rem)/1.2 var(--serif);
+    font: 400 clamp(1.015rem, 2.73svh, 1.54rem)/1.2 var(--serif);
   }
   .nav > a > span { display: block; padding-block: .08em; }
   .nav > a::before { content: ""; width: 9px; height: 13px; margin-right: 0; margin-left: -9px; background: var(--satin); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); scale: 0; transition: scale .4s var(--ease), margin .4s var(--ease); }
   .nav > a.here { color: var(--satin); }
+  /* Contact is a button on computers: no dark box behind it here when tapped. */
+  .nav > a.nav-cta:hover { background: none; }
   .nav > a.here::before { scale: 1; margin: 0 14px 0 1px; }
   .nav > a::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, rgb(236 207 168 / .34), rgb(236 207 168 / .06)); transform-origin: left; }
   .nav > a:active { color: #fff; }
