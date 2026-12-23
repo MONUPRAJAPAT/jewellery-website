@@ -69,6 +69,8 @@
 
 .c-welcome { margin: -28px -24px 14px; padding: 58px 24px 20px; background: linear-gradient(rgb(246 232 213 / .1), rgb(246 232 213 / .5)), url(assets/images/satin.jpg) center / cover; color: var(--garnet); }
 .c-welcome + .c-cols { margin-top: 0; }
+.c-fest { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 600 .7rem/1.4 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--gold-deep); }
+.c-fest::before { content: ""; flex: none; width: 8px; height: 8px; background: currentColor; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .c-welcome ~ .c-more { margin-top: 24px; }
 .c-more + .c-row { border-top: 1px solid var(--line); }
 

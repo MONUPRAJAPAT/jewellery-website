@@ -89,7 +89,8 @@
   /* ============ 3 HERO FILM ============ */
 
   const hero = $("[data-hero]");
-  const films = $$("video", hero);
+  // A festival card (festivals.js) may open the films; it is a still, timed like a short film.
+  const films = $$(":scope > video, :scope > .fest", hero).map(el => el.matches(".fest") ? still(el, 6) : el);
   const bars = $$(".hero-bars button:not(.hero-pause)", hero);
   const pauseBtn = $(".hero-pause", hero);
   let current = 0, visible = true, paused = calm, failures = 0;
@@ -114,8 +115,26 @@
     syncHero();
   }
 
+  function still(el, seconds) {
+    let from = 0, at = 0, timer;
+    const card = {
+      paused: true, duration: seconds, preload: "", dataset: el.dataset, classList: el.classList,
+      get currentTime() { return card.paused ? at : at + (performance.now() - from) / 1000; },
+      set currentTime(t) { const run = !card.paused; card.pause(); at = t; if (run) card.play(); },
+      play() {
+        if (!card.paused) return;
+        card.paused = false; from = performance.now();
+        timer = setTimeout(() => { card.paused = true; at = seconds; el.dispatchEvent(new Event("ended")); }, (seconds - at) * 1000);
+      },
+      pause() { if (card.paused) return; at = card.currentTime; card.paused = true; clearTimeout(timer); },
+      addEventListener: (...a) => el.addEventListener(...a)
+    };
+    return card;
+  }
+
   films.forEach((video, i) => {
     video.addEventListener("ended", () => { failures = 0; if (i === current) showFilm(i + 1); });
+    if (!(video instanceof HTMLMediaElement)) return;
     // A missing file is skipped. With <source> tags the error fires on the last source, not on the video.
     ($("source:last-of-type", video) || video).addEventListener("error", () => {
       video.dataset.broken = "";

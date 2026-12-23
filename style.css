@@ -203,6 +203,64 @@ small { font-size: .875rem; }
 .hero-bars i { background: #fff; transform: scaleX(var(--p, 0)); transform-origin: left; }
 .hero-pause { color: #fff; min-height: 44px; min-width: 64px; text-align: right; font-size: .9rem; font-weight: 550; }
 
+/* Festival card (festivals.js): opens the films around each festival and draws itself in gold. */
+.fest {
+  position: absolute; inset: 0; container: fest / size;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 26px 28px 64px; text-align: center;
+  background: radial-gradient(80% 62% at 50% 36%, #6b1c33, var(--garnet) 56%, #1e0510);
+  color: var(--on-garnet);
+  opacity: 0; transition: opacity .8s ease;
+}
+.fest.on, .fest.now { opacity: 1; }
+.fest.now { transition: none; }
+.fest-frame { position: absolute; inset: 12px; border: 1px solid rgb(236 207 168 / .2); border-radius: calc(var(--radius) - 8px); pointer-events: none; }
+.fest-frame::before { content: ""; position: absolute; top: -4px; left: 50%; width: 7px; height: 7px; translate: -50% 0; rotate: 45deg; background: var(--garnet); border: 1px solid rgb(236 207 168 / .55); }
+.fest-art { flex: none; width: auto; height: clamp(74px, 48cqh, 330px); aspect-ratio: 1; overflow: visible; margin-bottom: clamp(2px, 1.4cqh, 12px); }
+.fest-over { font: 600 clamp(.58rem, 1.9cqh, .72rem)/1.4 var(--sans); letter-spacing: .26em; text-transform: uppercase; color: var(--gold); }
+.fest-title { margin-top: clamp(4px, 1.3cqh, 10px); max-width: 20ch; font: 400 clamp(1.2rem, min(6.6cqh, 6.4cqw), 2.7rem)/1.08 var(--serif); color: var(--satin); text-wrap: balance; }
+.fest-line { margin-top: clamp(6px, 1.8cqh, 14px); max-width: 38ch; font-size: clamp(.78rem, 2.4cqh, .98rem); line-height: 1.45; color: rgb(234 217 207 / .78); text-wrap: balance; }
+.fest-sign { flex: none; width: clamp(64px, 13cqh, 100px); height: auto; aspect-ratio: 508 / 214; margin-top: clamp(8px, 2.6cqh, 20px); color: var(--satin); opacity: .8; }
+@container fest (max-height: 420px) { .fest-art { height: 50cqh; } .fest-line { display: none; } }
+@container fest (max-height: 220px) { .fest-sign { display: none; } .fest-art { height: 54cqh; } }
+
+/* Tiny stars that twinkle in the background. */
+.fest-twinkle { position: absolute; width: 9px; height: 9px; background: #f3dcb0; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; }
+.fest-twinkle:nth-of-type(2) { top: 16%; left: 12%; --w: 0s; }
+.fest-twinkle:nth-of-type(3) { top: 24%; right: 14%; --w: 1.1s; scale: .7; }
+.fest-twinkle:nth-of-type(4) { top: 58%; left: 8%; --w: 2.3s; scale: .6; }
+.fest-twinkle:nth-of-type(5) { top: 70%; right: 9%; --w: .6s; }
+.fest-twinkle:nth-of-type(6) { top: 9%; left: 38%; --w: 1.8s; scale: .5; }
+.fest-twinkle:nth-of-type(7) { top: 12%; right: 32%; --w: 2.9s; scale: .6; }
+.fest-twinkle:nth-of-type(8) { top: 42%; left: 20%; --w: 3.4s; scale: .45; }
+.fest-twinkle:nth-of-type(9) { top: 46%; right: 21%; --w: 1.4s; scale: .5; }
+
+/* Lines draw in, then colour and words follow. When the card fades out, all of it resets out of sight. */
+.fest .draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0s .9s; }
+.fest .tint, .fest .glint, .fest .glow { opacity: 0; transition: opacity 0s .9s; }
+.fest-over, .fest-title, .fest-line, .fest-sign { opacity: 0; translate: 0 12px; transition: opacity 0s .9s, translate 0s .9s; }
+.fest.on .draw { stroke-dashoffset: 0; transition: stroke-dashoffset var(--t) cubic-bezier(.45, .05, .25, 1) calc(var(--d) + .2s); }
+.fest.on .tint { opacity: 1; transition: opacity 1.4s ease 1.3s; }
+.fest.on .glow { opacity: 1; transition: opacity 2s ease .2s; animation: fest-breathe 4s ease-in-out 2.2s infinite alternate; }
+.fest.on .glint { animation: fest-glint 2.8s ease-in-out 2.2s infinite; transform-box: fill-box; transform-origin: center; }
+.fest.on :is(.fest-over, .fest-title, .fest-line, .fest-sign) { opacity: 1; translate: 0 0; transition: opacity 1s ease var(--in), translate 1.2s var(--ease) var(--in); }
+.fest.on .fest-twinkle { animation: fest-twinkle 3.6s ease-in-out var(--w) infinite; }
+.fest.on .sway { animation: fest-sway 5s ease-in-out 2.4s infinite alternate; transform-box: view-box; transform-origin: 100px 36px; }
+.fest-over { --in: .9s; }
+.fest-title { --in: 1.1s; }
+.fest-line { --in: 1.35s; }
+.fest-sign { --in: 1.6s; }
+@keyframes fest-breathe { to { opacity: .55; } }
+@keyframes fest-glint { 0%, 55%, 100% { opacity: 0; scale: .2; rotate: 0deg; } 70% { opacity: 1; scale: 1; rotate: 45deg; } }
+@keyframes fest-twinkle { 0%, 100% { opacity: 0; } 50% { opacity: .7; } }
+@keyframes fest-sway { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .fest .draw, .fest.on .draw { stroke-dashoffset: 0; transition: none; }
+  .fest :is(.tint, .glow, .fest-over, .fest-title, .fest-line, .fest-sign) { opacity: 1; translate: none; transition: none; animation: none; }
+  .fest .glint, .fest .fest-twinkle { display: none; }
+  .fest .sway { animation: none; }
+}
+
 .promises { grid-column: 1 / -1; display: grid; grid-template-columns: 1.4fr 1fr 1.2fr; gap: var(--gap); }
 .promises li { display: flex; align-items: center; gap: 16px; padding: 20px var(--pad); background: var(--satin-pale); font-weight: 550; font-size: 1.05rem; line-height: 1.3; }
 .promises .i { width: 34px; height: 34px; color: var(--gold-deep); }

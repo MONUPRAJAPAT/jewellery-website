@@ -319,7 +319,7 @@
 
   const VIEWS = {
     home: () => [
-      el("div", { class: "c-welcome" }, heading("How may we help you?")),
+      el("div", { class: "c-welcome" }, window.gehneFestival ? el("p", { class: "c-fest" }, window.gehneFestival.chat) : null, heading("How may we help you?")),
       el("div", { class: "c-cols" },
         tile("ring-58", "Design your piece", "Four quick questions", () => { chosen.clear(); show("guide"); }),
         tile("necklace-06", "See our designs", "", () => show("designs")),
